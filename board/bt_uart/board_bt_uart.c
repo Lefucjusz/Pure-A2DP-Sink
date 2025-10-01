@@ -20,7 +20,6 @@ static void board_bt_uart_edma_callback(LPUART_Type *base, lpuart_edma_handle_t 
     switch (status) {
         case kStatus_LPUART_RxIdle:
             LPUART_EnableRx(BOARD_BT_LPUART_BASE, false);
-            // TODO invalidate cache somewhere
             if (rx_complete_callback != NULL) {
                 rx_complete_callback();
             }
@@ -47,8 +46,6 @@ void board_bt_uart_init(void)
     /* Configure UART */
     LPUART_Init(BOARD_BT_LPUART_BASE, &uart_cfg, board_bt_uart_get_periph_clock());
 
-//    BOARD_BT_LPUART_BASE->MODIR |= LPUART_MODIR_TXRTSPOL_MASK;
-
     /* Configure UART Tx DMA */
     DMAMUX_SetSource(BOARD_BT_LPUART_DMAMUX_BASE, BOARD_BT_LPUART_DMA_CHANNEL_TX, kDmaRequestMuxLPUART2Tx);
     DMAMUX_EnableChannel(BOARD_BT_LPUART_DMAMUX_BASE, BOARD_BT_LPUART_DMA_CHANNEL_TX);
@@ -74,10 +71,12 @@ status_t board_bt_uart_read(void *buffer, size_t size)
         return kStatus_Fail;
     }
 
-    /* Flush and invalidate data cache before starting DMA transfer */
+    /* Clean and invalidate data cache before starting DMA Rx transfer */
     if (BOARD_IsMemInCacheableRegion(buffer)) {
         BOARD_AlignAndCleanInvalidateDCache_by_Addr(buffer, size);
     }
+
+//    SCB_CleanInvalidateDCache();
 
     lpuart_transfer_t xfer = {
             .data = (uint8_t *)buffer,
@@ -100,10 +99,11 @@ status_t board_bt_uart_write(const void *buffer, size_t size)
         return kStatus_Fail;
     }
 
-    /* Flush and invalidate data cache before starting DMA transfer */
+    /* Clean and invalidate data cache before starting DMA Rx transfer */
     if (BOARD_IsMemInCacheableRegion(buffer)) {
         BOARD_AlignAndCleanInvalidateDCache_by_Addr(buffer, size);
     }
+//    SCB_CleanInvalidateDCache();
 
     lpuart_transfer_t xfer = {
             .data = (uint8_t *)buffer,

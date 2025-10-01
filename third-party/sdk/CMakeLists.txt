@@ -11,6 +11,7 @@ target_sources(sdk
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/fsl_dmamux.c
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/fsl_edma.c
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/fsl_gpio.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/drivers/fsl_lpi2c.c
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/fsl_lpuart.c
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/fsl_lpuart_edma.c
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/fsl_pit.c

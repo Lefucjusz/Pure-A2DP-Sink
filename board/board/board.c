@@ -4,8 +4,8 @@
 #include <fsl_edma.h>
 #include <fsl_dmamux.h>
 
-#define BOARD_ALIGN_DOWN(val, align) ((val) & ~((align) - 1))
-#define BOARD_ALIGN_UP(val, align) (((val) + ((align) - 1)) & ~((align) - 1))
+#define BOARD_ALIGN_DOWN(val, align) ((uintptr_t)(val) & ~((uintptr_t)(align) - 1))
+#define BOARD_ALIGN_UP(val, align) (((uintptr_t)(val) + ((uintptr_t)(align) - 1)) & ~((uintptr_t)(align) - 1))
 
 void BOARD_ConfigMPU(void)
 {
@@ -97,8 +97,8 @@ void BOARD_ConfigDMA(void)
 {
     edma_config_t edma;
     EDMA_GetDefaultConfig(&edma);
-    EDMA_Init(BOARD_AUDIO_I2S_DMA_BASE, &edma);
-    DMAMUX_Init(BOARD_AUDIO_I2S_DMAMUX_BASE);
+    EDMA_Init(BOARD_BT_LPUART_DMA_BASE, &edma);
+    DMAMUX_Init(BOARD_BT_LPUART_DMAMUX_BASE);
 }
 
 void BOARD_PowerSwitchEnable(bool enable)
@@ -121,16 +121,30 @@ bool BOARD_IsMemInCacheableRegion(const void *ptr)
 
 void BOARD_AlignAndCleanDCache_by_Addr(const void *ptr, size_t size)
 {
-    void *ptr_aligned = (void *)BOARD_ALIGN_DOWN((uintptr_t)ptr, __SCB_DCACHE_LINE_SIZE);
-    const int32_t size_aligned = BOARD_ALIGN_UP(size, __SCB_DCACHE_LINE_SIZE);
+    const uintptr_t addr = (uintptr_t)ptr;
+    const uintptr_t start_addr = BOARD_ALIGN_DOWN(addr, __SCB_DCACHE_LINE_SIZE);
+    const uintptr_t end_addr = BOARD_ALIGN_UP(addr + size, __SCB_DCACHE_LINE_SIZE);
+    const uintptr_t size_aligned = end_addr - start_addr;
 
-    SCB_CleanDCache_by_Addr(ptr_aligned, size_aligned);
+    SCB_CleanDCache_by_Addr((void *)start_addr, (int32_t)size_aligned);
+}
+
+void BOARD_AlignAndInvalidateDCache_by_Addr(const void *ptr, size_t size)
+{
+    const uintptr_t addr = (uintptr_t)ptr;
+    const uintptr_t start_addr = BOARD_ALIGN_DOWN(addr, __SCB_DCACHE_LINE_SIZE);
+    const uintptr_t end_addr = BOARD_ALIGN_UP(addr + size, __SCB_DCACHE_LINE_SIZE);
+    const uintptr_t size_aligned = end_addr - start_addr;
+
+    SCB_InvalidateDCache_by_Addr((void *)start_addr, (int32_t)size_aligned);
 }
 
 void BOARD_AlignAndCleanInvalidateDCache_by_Addr(const void *ptr, size_t size)
 {
-    void *ptr_aligned = (void *)BOARD_ALIGN_DOWN((uintptr_t)ptr, __SCB_DCACHE_LINE_SIZE);
-    const int32_t size_aligned = BOARD_ALIGN_UP(size, __SCB_DCACHE_LINE_SIZE);
+    const uintptr_t addr = (uintptr_t)ptr;
+    const uintptr_t start_addr = BOARD_ALIGN_DOWN(addr, __SCB_DCACHE_LINE_SIZE);
+    const uintptr_t end_addr = BOARD_ALIGN_UP(addr + size, __SCB_DCACHE_LINE_SIZE);
+    const uintptr_t size_aligned = end_addr - start_addr;
 
-    SCB_CleanInvalidateDCache_by_Addr(ptr_aligned, size_aligned);
+    SCB_CleanInvalidateDCache_by_Addr((void *)start_addr, (int32_t)size_aligned);
 }

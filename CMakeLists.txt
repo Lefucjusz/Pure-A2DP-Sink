@@ -26,6 +26,7 @@ add_compile_definitions(
         XIP_BOOT_HEADER_DCD_ENABLE=0
 )
 
+add_subdirectory(app)
 add_subdirectory(board)
 add_subdirectory(logger)
 add_subdirectory(platform)
@@ -61,9 +62,9 @@ target_link_options(${CMAKE_PROJECT_NAME}
 
 target_link_libraries(${CMAKE_PROJECT_NAME}
     PRIVATE
+        app
         board
-        btstack
-        platform
         runtime
         system
+        btstack
 )

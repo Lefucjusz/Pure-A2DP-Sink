@@ -8,9 +8,15 @@ target_sources(platform
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/bluetooth_init_cc2564C_1.0.c
 )
 
+target_include_directories(platform
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/third-party/btstack/btstack/src
+        ${CMAKE_SOURCE_DIR}/third-party/btstack/btstack/chipset/cc256x
+        ${CMAKE_SOURCE_DIR}/third-party/btstack/btstack/platform/embedded
+)
+
 target_link_libraries(platform
     PRIVATE
         board
         system
-        btstack
 )

@@ -74,4 +74,5 @@ void BOARD_PowerSwitchEnable(bool enable);
 
 bool BOARD_IsMemInCacheableRegion(const void *ptr);
 void BOARD_AlignAndCleanDCache_by_Addr(const void *ptr, size_t size);
+void BOARD_AlignAndInvalidateDCache_by_Addr(const void *ptr, size_t size);
 void BOARD_AlignAndCleanInvalidateDCache_by_Addr(const void *ptr, size_t size);
