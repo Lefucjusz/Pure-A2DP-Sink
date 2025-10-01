@@ -76,8 +76,6 @@ status_t board_bt_uart_read(void *buffer, size_t size)
         BOARD_AlignAndCleanInvalidateDCache_by_Addr(buffer, size);
     }
 
-//    SCB_CleanInvalidateDCache();
-
     lpuart_transfer_t xfer = {
             .data = (uint8_t *)buffer,
             .dataSize = size
@@ -103,7 +101,6 @@ status_t board_bt_uart_write(const void *buffer, size_t size)
     if (BOARD_IsMemInCacheableRegion(buffer)) {
         BOARD_AlignAndCleanInvalidateDCache_by_Addr(buffer, size);
     }
-//    SCB_CleanInvalidateDCache();
 
     lpuart_transfer_t xfer = {
             .data = (uint8_t *)buffer,

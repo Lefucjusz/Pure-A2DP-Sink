@@ -55,7 +55,7 @@ typedef struct
     bool media_initialized;
 } bt_a2dp_ctx_t;
 
-static bt_a2dp_ctx_t ctx;
+static bt_a2dp_ctx_t ctx __attribute__((section(".sdram")));
 
 /* All configurations with bitpool 2-53 are supported */
 static const uint8_t sbc_capabilities[] =
@@ -235,7 +235,6 @@ static void bt_a2dp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_
             }
 
             ctx.seid = a2dp_subevent_stream_established_get_local_seid(packet);
-//            cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, true); // Indicate that the stream has been established
 
             break;
 
@@ -252,7 +251,6 @@ static void bt_a2dp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_
 
         case A2DP_SUBEVENT_STREAM_RELEASED:
             bt_a2dp_media_processing_close();
-//            cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, false); // Indicate that the stream has been released
             break;
 
         default:
@@ -349,6 +347,8 @@ static void bt_a2dp_media_handler(uint8_t seid, uint8_t *packet, uint16_t size)
 
 void bt_a2dp_init(void)
 {
+    memset(&ctx, 0, sizeof(ctx));
+
     const btstack_audio_sink_t *inst = bluetooth_i2s_get_instance();
     btstack_audio_sink_set_instance(inst);
 

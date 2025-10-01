@@ -2,7 +2,6 @@
 #include <stddef.h>
 #include <sys/stat.h>
 #include <system.h>
-#include <SEGGER_RTT.h>
 
 #define UNUSED_ARG(x) do { (void)(x); } while (0)
 #define SBRK_ALIGN(x, align) (((x) + ((align) - 1)) & (~((align) - 1)))
@@ -20,12 +19,11 @@ int _open(const char *file, int flags, int mode)
 
 int _write(int fd, const char *buf, size_t len)
 {
-    if ((fd == 1) || (fd == 2)) {
-        SEGGER_RTT_Write(0, buf, len);
-        return len;
-    }
+    UNUSED_ARG(fd);
+    UNUSED_ARG(buf);
+    UNUSED_ARG(len);
 
-    errno = ENOTSUP;
+    errno = ENOSYS;
 
     return -1;
 }

@@ -1,14 +1,12 @@
 #include "bluetooth_i2s.h"
 #include <board_i2s.h>
+#include <board_max98090.h>
 #include <btstack.h>
 #include <math.h>
-
-#include <stdio.h>
+#include <utils.h>
 
 #define BLUETOOTH_I2S_TASK_INTERVAL_MS 5
 #define BLUETOOTH_I2S_VOLUME_MAX 127 // Max value according to AVRCP spec
-
-#define BLUETOOTH_I2S_CLAMP(val, min, max) MIN(max, MAX(val, min))
 
 typedef void (*bluetooth_i2s_samples_callback_t)(int16_t *buffer, uint16_t samples_count);
 
@@ -20,6 +18,26 @@ typedef struct
 } bluetooth_i2s_ctx_t;
 
 static bluetooth_i2s_ctx_t ctx;
+
+static board_max98090_sample_rate_t bluetooth_i2s_sample_rate_to_codec(uint32_t sample_rate)
+{
+    switch (sample_rate) {
+        case 8000:
+            return BOARD_MAX98090_SAMPLE_RATE_8K;
+        case 16000:
+            return BOARD_MAX98090_SAMPLE_RATE_16K;
+        case 32000:
+            return BOARD_MAX98090_SAMPLE_RATE_32K;
+        case 44100:
+            return BOARD_MAX98090_SAMPLE_RATE_44K1;
+        case 48000:
+            return BOARD_MAX98090_SAMPLE_RATE_48K;
+        case 96000:
+            return BOARD_MAX98090_SAMPLE_RATE_96K;
+        default:
+            assert(false);
+    }
+}
 
 static void bluetooth_i2s_scale_volume(int16_t *buffer, size_t frames_count)
 {
@@ -49,11 +67,12 @@ static void bluetooth_i2s_task(btstack_timer_source_t *ts)
 
 static int bluetooth_i2s_audio_init(uint8_t channels, uint32_t sample_rate, bluetooth_i2s_samples_callback_t samples_callback)
 {
-    printf("%s\n", __PRETTY_FUNCTION__);
     ctx.samples_callback = samples_callback;
 
-    // TODO use sample rate, duplicate channels for mono
+    // TODO duplicate channels for mono
 
+    board_max98090_init();
+    board_max98090_set_sample_rate(bluetooth_i2s_sample_rate_to_codec(sample_rate));
     board_i2s_init();
 
     return 0;
@@ -61,8 +80,6 @@ static int bluetooth_i2s_audio_init(uint8_t channels, uint32_t sample_rate, blue
 
 static void bluetooth_i2s_start_stream(void)
 {
-    printf("%s\n", __PRETTY_FUNCTION__);
-
     bluetooth_i2s_try_fill_next_buffer();
 
     /* Create timer that will repeatedly call I2S task function */
@@ -76,33 +93,27 @@ static void bluetooth_i2s_start_stream(void)
 
 static void bluetooth_i2s_stop_stream(void)
 {
-    printf("%s\n", __PRETTY_FUNCTION__);
-
     board_i2s_stop();
     btstack_run_loop_remove_timer(&ctx.task_timer);
 }
 
 static void bluetooth_i2s_close(void)
 {
-    printf("%s\n", __PRETTY_FUNCTION__);
-
     bluetooth_i2s_stop_stream();
 }
 
 static void bluetooth_i2s_audio_set_volume(uint8_t volume)
 {
-    printf("%s\n", __PRETTY_FUNCTION__);
-
     if (volume == 0) {
         ctx.volume = 0.0f;
         return;
     }
 
     const float volume_normalized = volume / (float)BLUETOOTH_I2S_VOLUME_MAX;
-    const float a = 1e-3f;
-    const float b = 6.908f;
+    const float a = 3.1623e-3f;
+    const float b = 5.757f;
     ctx.volume = a * expf(b * volume_normalized);
-	ctx.volume = BLUETOOTH_I2S_CLAMP(ctx.volume, 0.0f, 1.0f);
+	ctx.volume = UTILS_CLAMP(ctx.volume, 0.0f, 1.0f);
 }
 
 static const btstack_audio_sink_t bluetooth_i2s_sink =

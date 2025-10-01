@@ -20,4 +20,5 @@ target_link_libraries(bluetooth
         btstack
         system
         platform
+        utils
 )

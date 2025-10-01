@@ -104,7 +104,7 @@ SECTIONS
     } > SRAM_DTC AT > BOARD_SDRAM_OS_CODE
 
     /* MAIN BSS SECTION */
-    .bss : ALIGN(4)
+    .bss (NOLOAD) : ALIGN(4)
     {
         _bss = .;
         *(NonCacheable)
@@ -151,7 +151,7 @@ SECTIONS
     } > BOARD_SDRAM
 
     /* Reserve space in memory for stack */
-    _stack_size = 0x8000; /* 32KiB */
+    _stack_size = 0x4000; /* 16KiB */
     .stack_reserve :
     {
         . += _stack_size;

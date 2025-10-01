@@ -7,6 +7,7 @@ target_sources(board
         ${CMAKE_CURRENT_SOURCE_DIR}/clock_config/clock_config.c
         ${CMAKE_CURRENT_SOURCE_DIR}/i2c/board_i2c.c
         ${CMAKE_CURRENT_SOURCE_DIR}/i2s/board_i2s.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/max98090/board_max98090.c
         ${CMAKE_CURRENT_SOURCE_DIR}/peripherals/peripherals.c
         ${CMAKE_CURRENT_SOURCE_DIR}/pin_mux/pin_mux.c
 )
@@ -18,6 +19,7 @@ target_include_directories(board
         ${CMAKE_CURRENT_SOURCE_DIR}/clock_config
         ${CMAKE_CURRENT_SOURCE_DIR}/i2c
         ${CMAKE_CURRENT_SOURCE_DIR}/i2s
+        ${CMAKE_CURRENT_SOURCE_DIR}/max98090
         ${CMAKE_CURRENT_SOURCE_DIR}/peripherals
         ${CMAKE_CURRENT_SOURCE_DIR}/pin_mux
 )

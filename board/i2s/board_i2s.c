@@ -4,8 +4,6 @@
 #include <fsl_dmamux.h>
 #include <fsl_sai_edma.h>
 
-#include <stdio.h>
-
 #define BOARD_I2S_SAI_WORD_WIDTH kSAI_WordWidth16bits
 #define BOARD_I2S_SAI_CHANNEL_MASK kSAI_Channel0Mask
 
@@ -37,7 +35,6 @@ static void board_i2s_sai_tx_callback(I2S_Type *base, sai_edma_handle_t *handle,
     buffer_ready = true;
 
     if (stop_request) {
-        printf("stopping\n");
         stop_request = false;
         next_buffer = &out_buffer[0];
         return;
@@ -84,7 +81,6 @@ status_t board_i2s_start(void)
 
 void board_i2s_stop(void)
 {
-    printf("stop request\n");
     stop_request = true;
 }
 

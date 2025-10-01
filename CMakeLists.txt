@@ -28,11 +28,11 @@ add_compile_definitions(
 
 add_subdirectory(app)
 add_subdirectory(board)
-add_subdirectory(logger)
 add_subdirectory(platform)
 add_subdirectory(runtime)
 add_subdirectory(system)
 add_subdirectory(third-party)
+add_subdirectory(utils)
 
 target_sources(${CMAKE_PROJECT_NAME}
     PRIVATE
