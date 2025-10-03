@@ -1,3 +1,3 @@
 #pragma once
 
-void bt_a2dp_init(void);
+void bluetooth_a2dp_init(void);

@@ -4,7 +4,6 @@
 #include <system.h>
 
 #define UNUSED_ARG(x) do { (void)(x); } while (0)
-#define SBRK_ALIGN(x, align) (((x) + ((align) - 1)) & (~((align) - 1)))
 
 int _open(const char *file, int flags, int mode)
 {
@@ -96,7 +95,7 @@ void *_sbrk(int incr)
     /* We need to align heap to word boundary to not get hard faults. We assume
      * that heap starts on word boundary, hence make sure we always add
      * a multiple of 4 to it. */
-    incr = SBRK_ALIGN(incr, 4); // Align value to word boundary
+    incr = SDK_SIZEALIGN(incr, 4); // Align value to word boundary
 
     if ((current_heap_end + incr) > _heap_limit) {
         errno = ENOMEM; // Heap has overflown
@@ -114,7 +113,7 @@ void _exit(int code)
     system_reset();
 #else
     __asm__ __volatile__("bkpt #0\n");
-    system_stop();
+    system_reset();
 #endif
 }
 
@@ -124,6 +123,6 @@ void abort(void)
     system_reset();
 #else
     __asm__ __volatile__("bkpt #0\n");
-    system_stop();
+    system_reset();
 #endif
 }

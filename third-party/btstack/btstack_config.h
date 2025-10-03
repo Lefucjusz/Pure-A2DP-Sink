@@ -2,6 +2,7 @@
 
 #define HAVE_EMBEDDED_TIME_MS
 #define HAVE_MALLOC
+#define HAVE_ASSERT
 
 #define ENABLE_CLASSIC
 

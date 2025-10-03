@@ -1,18 +1,16 @@
 #include <system.h>
 #include <bluetooth.h>
 
-// TODO slow down CPU clock
-// TODO add asserts
-// TODO investigate pairing every time
-
 __attribute__((noinline, used))
 int main(void)
 {
     /* Initialize the board */
     system_init();
 
-    bluetooth_init("*testxd", "0000");
+    /* Start A2DP sink */
+    bluetooth_init("Pure A2DP Bridge", "0000");
     bluetooth_run();
 
+    /* Unreachable */
     while (1) {}
 }

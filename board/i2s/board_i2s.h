@@ -2,7 +2,7 @@
 
 #include <fsl_common.h>
 
-#define BOARD_I2S_BLOCK_SIZE_SAMPLES 1024
+#define BOARD_I2S_BLOCK_SIZE_SAMPLES 512
 #define BOARD_I2S_BUFFER_SAMPLE_SIZE sizeof(int16_t)
 
 #define BOARD_I2S_CHANNELS 2

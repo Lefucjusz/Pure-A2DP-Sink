@@ -17,7 +17,6 @@ static edma_handle_t tx_dma_handle;
 static sai_edma_handle_t tx_sai_handle;
 
 static volatile bool buffer_ready;
-static volatile bool stop_request;
 
 static void board_i2s_sai_tx_callback(I2S_Type *base, sai_edma_handle_t *handle, status_t status, void *userData)
 {
@@ -32,19 +31,13 @@ static void board_i2s_sai_tx_callback(I2S_Type *base, sai_edma_handle_t *handle,
         next_buffer = &out_buffer[0];
     }
 
-    buffer_ready = true;
-
-    if (stop_request) {
-        stop_request = false;
-        next_buffer = &out_buffer[0];
-        return;
-    }
-
     sai_transfer_t tx_xfer = {
             .data = (uint8_t *)tx_ptr,
             .dataSize = BOARD_I2S_BUFFER_SIZE_BYTES
     };
     SAI_TransferSendEDMA(BOARD_AUDIO_I2S_SAI_BASE, &tx_sai_handle, &tx_xfer);
+
+    buffer_ready = true;
 }
 
 void board_i2s_init(void)
@@ -81,7 +74,9 @@ status_t board_i2s_start(void)
 
 void board_i2s_stop(void)
 {
-    stop_request = true;
+    SAI_TransferAbortSendEDMA(BOARD_AUDIO_I2S_SAI_BASE, &tx_sai_handle);
+    next_buffer = &out_buffer[0];
+    buffer_ready = true;
 }
 
 int16_t *board_i2s_get_next_buffer(void)

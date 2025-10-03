@@ -14,5 +14,5 @@ void hal_cpu_enable_irqs(void)
 void hal_cpu_enable_irqs_and_sleep(void)
 {
     __enable_irq();
-//    __WFI(); // TODO reenable that
+//    __WFI(); // TODO this breaks everything, investigate it
 }

@@ -61,8 +61,8 @@ void BOARD_BootClockRUN(void)
     CLOCK_InitSysPll(&sysPllConfig); /* Configure SYS PLL to 528M */
 
     /* Set dividers before switching to SYS PLL */
-    CLOCK_SetDiv(kCLOCK_AhbDiv, 0); /* Set AHB_PODF to 1 -> after PERIPH_CLK switching will give 528MHz @ AHB_CLK_ROOT */
-    CLOCK_SetDiv(kCLOCK_IpgDiv, 3); /* Set IPG_PODF to 4 -> after PERIPH_CLK switching will give 132MHz @ IPG_CLK_ROOT */
+    CLOCK_SetDiv(kCLOCK_AhbDiv, 3); /* Set AHB_PODF to 4 -> after PERIPH_CLK switching will give 132MHz @ AHB_CLK_ROOT */
+    CLOCK_SetDiv(kCLOCK_IpgDiv, 3); /* Set IPG_PODF to 4 -> after PERIPH_CLK switching will give 33MHz @ IPG_CLK_ROOT */
 
     /* Switch PERIPH_CLK to SYS PLL */
     CLOCK_SetMux(kCLOCK_PrePeriphMux, 0); /* Set PRE_PERIPH_CLK to SYS PLL main output -> 528MHz */
@@ -79,8 +79,6 @@ void BOARD_BootClockRUN(void)
     /* Switch SEMC to PLL2_PFD2_CLK / 2 = 163.862MHz */
     CLOCK_SetMux(kCLOCK_SemcAltMux, 0); /* Set SEMC_ALT_CLK_SEL to PLL2_PFD2_CLK */
     CLOCK_SetMux(kCLOCK_SemcMux, 1);    /* Set SEMC_CLK_SEL to SEMC_ALT_CLK */
-
-    CLOCK_GetClockRootFreq(kCLOCK_Usdhc1ClkRoot);
 
     /* Switch USDHCx to PLL2_PFD2_CLK / 2 = 163.862MHz */
     CLOCK_SetDiv(kCLOCK_Usdhc1Div, 1);  /* Set USDHC1_PODF to 2 */

@@ -1,3 +1,3 @@
 #pragma once
 
-void bt_sdp_init(void);
+void bluetooth_sdp_init(void);

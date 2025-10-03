@@ -58,7 +58,7 @@ SECTIONS
         *(.after_vectors*)
     } > BOARD_SDRAM_OS_CODE
 
-    /* MAIN TEXT SECTION */
+    /* Main TEXT section */
     .text : ALIGN(4)
     {
        *(.text*)
@@ -66,8 +66,7 @@ SECTIONS
        . = ALIGN(4);
     } > BOARD_SDRAM_OS_CODE
 
-    /* For exception handling/unwind - some Newlib functions (in common
-     * with C++ and STDC++) use this. */
+    /* For exception handling/unwind - some Newlib functions (in common with C++ and STDC++) use this */
     .ARM.extab : ALIGN(4)
     {
         *(.ARM.extab* .gnu.linkonce.armextab.*)
@@ -82,18 +81,17 @@ SECTIONS
 
     _etext = .;
 
-    /* MAIN DATA SECTION */
     .uninit_RESERVED : ALIGN(4)
     {
         KEEP(*(.bss.$RESERVED*))
-        . = ALIGN(4) ;
+        . = ALIGN(4);
         _end_uninit_RESERVED = .;
     } > BOARD_SDRAM_OS_CODE
 
-    /* Main DATA section (SRAM_DTC) */
+    /* Main DATA section */
     .data : ALIGN(4)
     {
-       FILL(0xff)
+       FILL(0xFF)
        _data = . ;
        *(NonCacheable.init)
        *(vtable)
@@ -103,7 +101,7 @@ SECTIONS
        _edata = . ;
     } > SRAM_DTC AT > BOARD_SDRAM_OS_CODE
 
-    /* MAIN BSS SECTION */
+    /* Main BSS section */
     .bss (NOLOAD) : ALIGN(4)
     {
         _bss = .;
@@ -124,7 +122,7 @@ SECTIONS
        . = ALIGN(4) ;
     } > BOARD_SDRAM
 
-    /* DEFAULT NOINIT SECTION */
+    /* Default NOINIT section */
     .noinit (NOLOAD): ALIGN(4)
     {
         _noinit = .;

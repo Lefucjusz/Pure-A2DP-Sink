@@ -32,7 +32,7 @@ set(CMAKE_OBJSIZE "${TOOLCHAIN_PATH}/bin/arm-none-eabi-size")
 set(CMAKE_OBJCOPY "${TOOLCHAIN_PATH}/bin/arm-none-eabi-objcopy")
 
 set(COMMON_FLAGS "-mcpu=cortex-m7 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -mthumb")
-set(COMPILER_FLAGS "-fsingle-precision-constant -ffunction-sections -fdata-sections -ffast-math -fstrict-aliasing")
+set(COMPILER_FLAGS "-fsingle-precision-constant -ffunction-sections -fdata-sections -fstrict-aliasing")
 set(LINKER_FLAGS "-nostdlib -nostartfiles --specs=nosys.specs -Wl,--gc-sections -Wl,--sort-section=alignment")
 
 # General build flags
@@ -51,6 +51,6 @@ set(CMAKE_ASM_FLAGS_RELWITHDEBINFO "-ggdb3" CACHE INTERNAL "")
 set(CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO "" CACHE INTERNAL "")
 
 # Options for Release build
-set(CMAKE_C_FLAGS_RELEASE "-O3 -flto" CACHE INTERNAL "")
+set(CMAKE_C_FLAGS_RELEASE "-Os -flto=auto" CACHE INTERNAL "")
 set(CMAKE_ASM_FLAGS_RELEASE "" CACHE INTERNAL "")
-set(CMAKE_EXE_LINKER_FLAGS_RELEASE "-flto" CACHE INTERNAL "")
+set(CMAKE_EXE_LINKER_FLAGS_RELEASE "-flto=auto" CACHE INTERNAL "")

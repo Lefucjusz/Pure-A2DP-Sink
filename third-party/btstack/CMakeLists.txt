@@ -27,6 +27,7 @@ target_sources(btstack
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/avrcp.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/avrcp_controller.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/avrcp_target.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/btstack_link_key_db_memory.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/btstack_sbc_decoder_bluedroid.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/btstack_sbc_plc.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/device_id_server.c

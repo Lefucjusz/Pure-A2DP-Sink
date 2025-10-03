@@ -16,9 +16,9 @@ typedef struct
     btstack_packet_callback_registration_t hci_registration;
     bd_addr_t local_addr;
     const char *pin;
-} bt_ctx_t;
+} bluetooth_ctx_t;
 
-static bt_ctx_t ctx;
+static bluetooth_ctx_t ctx;
 
 static const hci_transport_config_uart_t hci_cfg =
 {
@@ -37,7 +37,7 @@ static void bluetooth_reset_chip(void)
     GPIO_PinWrite(BOARD_BT_SHDN_GPIO, BOARD_BT_SHDN_GPIO_PIN, 1);
 }
 
-static void bt_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size)
+static void bluetooth_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size)
 {
     if (packet_type != HCI_EVENT_PACKET) {
         return;
@@ -79,15 +79,18 @@ static void bluetooth_init_core(void)
 
     const btstack_chipset_t *chipset = btstack_chipset_cc256x_instance();
     hci_set_chipset(chipset);
+
+    const btstack_link_key_db_t *link_key_db = btstack_link_key_db_memory_instance(); // TODO implement persistent key storage
+    hci_set_link_key_db(link_key_db);
 }
 
 static void bluetooth_init_a2dp_sink(const char *name)
 {
     l2cap_init();
 
-    bt_sdp_init();
-    bt_a2dp_init();
-    bt_avrcp_init();
+    bluetooth_sdp_init();
+    bluetooth_a2dp_init();
+    bluetooth_avrcp_init();
 
     gap_set_local_name(name);
     gap_discoverable_control(1); // Allow to show up in Bluetooth inquiry
@@ -95,7 +98,7 @@ static void bluetooth_init_a2dp_sink(const char *name)
     gap_set_default_link_policy_settings(LM_LINK_POLICY_ENABLE_ROLE_SWITCH | LM_LINK_POLICY_ENABLE_SNIFF_MODE); // Allow for role switch in general and sniff mode
     gap_set_allow_role_switch(true); // Allow for role switch on outgoing connections
 
-    ctx.hci_registration.callback = bt_packet_handler;
+    ctx.hci_registration.callback = bluetooth_packet_handler;
     hci_add_event_handler(&ctx.hci_registration);
 }
 
@@ -104,6 +107,8 @@ int bluetooth_init(const char *name, const char *pin)
     if ((name == NULL) || (pin == NULL)) {
         return -EINVAL;
     }
+
+    ctx.pin = pin;
 
     bluetooth_init_core();
     bluetooth_init_a2dp_sink(name);
