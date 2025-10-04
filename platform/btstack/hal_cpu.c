@@ -1,5 +1,6 @@
 #include <hal_cpu.h>
 #include <fsl_common.h>
+#include <board_sleep_mode.h>
 
 void hal_cpu_disable_irqs(void)
 {
@@ -14,5 +15,5 @@ void hal_cpu_enable_irqs(void)
 void hal_cpu_enable_irqs_and_sleep(void)
 {
     __enable_irq();
-//    __WFI(); // TODO this breaks everything, investigate it
+    board_sleep_mode_enter();
 }

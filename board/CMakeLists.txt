@@ -10,6 +10,7 @@ target_sources(board
         ${CMAKE_CURRENT_SOURCE_DIR}/max98090/board_max98090.c
         ${CMAKE_CURRENT_SOURCE_DIR}/peripherals/peripherals.c
         ${CMAKE_CURRENT_SOURCE_DIR}/pin_mux/pin_mux.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/sleep_mode/board_sleep_mode.c
 )
 
 target_include_directories(board
@@ -22,6 +23,7 @@ target_include_directories(board
         ${CMAKE_CURRENT_SOURCE_DIR}/max98090
         ${CMAKE_CURRENT_SOURCE_DIR}/peripherals
         ${CMAKE_CURRENT_SOURCE_DIR}/pin_mux
+        ${CMAKE_CURRENT_SOURCE_DIR}/sleep_mode
 )
 
 target_link_libraries(board

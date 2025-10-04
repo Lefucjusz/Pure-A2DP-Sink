@@ -24,7 +24,7 @@ static const hci_transport_config_uart_t hci_cfg =
 {
     .type = HCI_TRANSPORT_CONFIG_UART,
     .baudrate_init = 115200,
-    .baudrate_main = 921600,
+    .baudrate_main = 576000,
     .flowcontrol = BTSTACK_UART_FLOWCONTROL_ON,
     .device_name = NULL,
     .parity = BTSTACK_UART_PARITY_OFF

@@ -109,4 +109,6 @@ void bluetooth_avrcp_init(void)
     avrcp_register_packet_handler(bluetooth_avrcp_packet_handler);
     avrcp_controller_register_packet_handler(bluetooth_avrcp_controller_packet_handler);
     avrcp_target_register_packet_handler(bluetooth_avrcp_target_packet_handler);
+
+    bluetooth_avrcp_volume_change_callback(BT_AVRCP_DEFAULT_VOLUME);
 }

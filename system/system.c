@@ -1,4 +1,5 @@
 #include <board.h>
+#include <board_sleep_mode.h>
 #include <pin_mux.h>
 #include <clock_config.h>
 #include <peripherals.h>
@@ -30,6 +31,7 @@ void system_init(void)
     BOARD_InitBootClocks();
     BOARD_InitBootPeripherals();
     system_systick_init();
+    board_sleep_mode_init();
 }
 
 void system_deinit(void)
