@@ -2,13 +2,16 @@
 #include "a2dp.h"
 #include "avrcp.h"
 #include "sdp.h"
-#include <board.h>
 #include <fsl_gpio.h>
-#include <hci_transport_h4.h>
+#include <board.h>
 #include <system.h>
+#include <hci_transport_h4.h>
 #include <btstack.h>
 #include <btstack_run_loop_embedded.h>
 #include <btstack_chipset_cc256x.h>
+#include <btstack_tlv_flash_bank.h>
+#include <btstack_link_key_db_tlv.h>
+#include <hal_flash_bank_impl.h>
 #include <errno.h>
 
 typedef struct
@@ -16,6 +19,7 @@ typedef struct
     btstack_packet_callback_registration_t hci_registration;
     bd_addr_t local_addr;
     const char *pin;
+    btstack_tlv_flash_bank_t flash_bank_ctx;
 } bluetooth_ctx_t;
 
 static bluetooth_ctx_t ctx;
@@ -80,7 +84,11 @@ static void bluetooth_init_core(void)
     const btstack_chipset_t *chipset = btstack_chipset_cc256x_instance();
     hci_set_chipset(chipset);
 
-    const btstack_link_key_db_t *link_key_db = btstack_link_key_db_memory_instance(); // TODO implement persistent key storage
+    const hal_flash_bank_t *hal_flash_bank_impl = hal_flash_bank_impl_get_instance();
+    const btstack_tlv_t *tlv_impl = btstack_tlv_flash_bank_init_instance(&ctx.flash_bank_ctx, hal_flash_bank_impl, NULL);
+    btstack_tlv_set_instance(tlv_impl, &ctx.flash_bank_ctx);
+
+    const btstack_link_key_db_t *link_key_db = btstack_link_key_db_tlv_get_instance(tlv_impl, &ctx.flash_bank_ctx);
     hci_set_link_key_db(link_key_db);
 }
 

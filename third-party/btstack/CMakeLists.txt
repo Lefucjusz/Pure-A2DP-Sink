@@ -10,6 +10,7 @@ target_sources(btstack
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/btstack_resample.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/btstack_ring_buffer.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/btstack_run_loop.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/btstack_tlv.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/btstack_util.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/hci.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/hci_cmd.c
@@ -27,7 +28,7 @@ target_sources(btstack
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/avrcp.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/avrcp_controller.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/avrcp_target.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/btstack_link_key_db_memory.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/btstack_link_key_db_tlv.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/btstack_sbc_decoder_bluedroid.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/btstack_sbc_plc.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/device_id_server.c
@@ -37,6 +38,7 @@ target_sources(btstack
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/src/classic/sdp_util.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/platform/embedded/btstack_run_loop_embedded.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/platform/embedded/btstack_uart_block_embedded.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/btstack/platform/embedded/btstack_tlv_flash_bank.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/chipset/cc256x/btstack_chipset_cc256x.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/3rd-party/bluedroid/decoder/srce/alloc.c
         ${CMAKE_CURRENT_SOURCE_DIR}/btstack/3rd-party/bluedroid/decoder/srce/bitalloc.c

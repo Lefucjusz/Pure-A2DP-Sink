@@ -1,9 +1,10 @@
 #include <board.h>
 #include <board_sleep_mode.h>
+#include <board_i2c.h>
+#include <board_emmc.h>
 #include <pin_mux.h>
 #include <clock_config.h>
 #include <peripherals.h>
-#include <fsl_common.h>
 
 #define SYSTEM_SYSTICK_SRC_CLOCK_HZ 100000
 #define SYSTEM_SYSTICK_RATE_HZ 1000
@@ -32,6 +33,9 @@ void system_init(void)
     BOARD_InitBootPeripherals();
     system_systick_init();
     board_sleep_mode_init();
+
+    assert(board_i2c_init(BOARD_LPI2C_BASE, BOARD_LPI2C_SPEED_HZ) == kStatus_Success);
+    assert(board_emmc_init() == kStatus_Success);
 }
 
 void system_deinit(void)
