@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <sys/stat.h>
 #include <system.h>
+#include <fsl_common.h>
 
 #define UNUSED_ARG(x) do { (void)(x); } while (0)
 

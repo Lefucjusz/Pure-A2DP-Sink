@@ -8,7 +8,7 @@
 #define BLUETOOTH_I2S_TASK_INTERVAL_MS 5
 #define BLUETOOTH_I2S_VOLUME_MAX 127 // Max value according to AVRCP spec
 
-typedef void (*bluetooth_i2s_samples_callback_t)(int16_t *buffer, uint16_t samples_count);
+typedef void (*bluetooth_i2s_samples_callback_t)(int16_t *buffer, uint16_t samples_count, const btstack_audio_context_t *context);
 
 typedef struct 
 {
@@ -51,7 +51,7 @@ static void bluetooth_i2s_try_fill_next_buffer(void)
 {
     int16_t *buffer = board_i2s_get_next_buffer();
     if (buffer != NULL) {
-        ctx.samples_callback(buffer, BOARD_I2S_BLOCK_SIZE_SAMPLES);
+        ctx.samples_callback(buffer, BOARD_I2S_BLOCK_SIZE_SAMPLES, NULL);
         bluetooth_i2s_scale_volume(buffer, BOARD_I2S_BLOCK_SIZE_SAMPLES);
     }
 }

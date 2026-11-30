@@ -17,8 +17,6 @@
 typedef struct
 {
     btstack_packet_callback_registration_t hci_registration;
-    bd_addr_t local_addr;
-    const char *pin;
     btstack_tlv_flash_bank_t flash_bank_ctx;
 } bluetooth_ctx_t;
 
@@ -51,16 +49,14 @@ static void bluetooth_packet_handler(uint8_t packet_type, uint16_t channel, uint
     bd_addr_t addr;
 
     switch (type) {
-        case BTSTACK_EVENT_STATE:
-            if (btstack_event_state_get_state(packet) != HCI_STATE_WORKING) {
-                break;
-            }
-            gap_local_bd_addr(ctx.local_addr);
-            break;
-
         case HCI_EVENT_PIN_CODE_REQUEST:
             hci_event_pin_code_request_get_bd_addr(packet, addr);
-            gap_pin_code_response(addr, ctx.pin);
+            gap_pin_code_negative(addr); // Legacy pairing is no longer supported
+            break;
+
+        case HCI_EVENT_USER_CONFIRMATION_REQUEST:
+            hci_event_user_confirmation_request_get_bd_addr(packet, addr);
+            gap_ssp_confirmation_response(addr);
             break;
 
         default:
@@ -102,7 +98,7 @@ static void bluetooth_init_a2dp_sink(const char *name)
 
     gap_set_local_name(name);
     gap_discoverable_control(1); // Allow to show up in Bluetooth inquiry
-    gap_set_class_of_device(0x200414); // Service Class: Audio, Major Device Class: Audio, Minor: Loudspeaker
+    gap_set_class_of_device(0x240414); // Service Class: Audio + Rendering, Major Device Class: Audio, Minor: Loudspeaker
     gap_set_default_link_policy_settings(LM_LINK_POLICY_ENABLE_ROLE_SWITCH | LM_LINK_POLICY_ENABLE_SNIFF_MODE); // Allow for role switch in general and sniff mode
     gap_set_allow_role_switch(true); // Allow for role switch on outgoing connections
 
@@ -110,13 +106,11 @@ static void bluetooth_init_a2dp_sink(const char *name)
     hci_add_event_handler(&ctx.hci_registration);
 }
 
-int bluetooth_init(const char *name, const char *pin)
+int bluetooth_init(const char *name)
 {
-    if ((name == NULL) || (pin == NULL)) {
+    if (name == NULL) {
         return -EINVAL;
     }
-
-    ctx.pin = pin;
 
     bluetooth_init_core();
     bluetooth_init_a2dp_sink(name);

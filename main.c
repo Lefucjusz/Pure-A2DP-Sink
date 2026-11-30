@@ -8,7 +8,7 @@ int main(void)
     system_init();
 
     /* Start A2DP sink */
-    bluetooth_init("Pure A2DP Bridge", "0000");
+    bluetooth_init("Pure A2DP Bridge");
     bluetooth_run();
 
     /* Unreachable */

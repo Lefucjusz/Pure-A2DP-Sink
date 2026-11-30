@@ -37,9 +37,10 @@ static void bluetooth_avrcp_packet_handler(uint8_t packet_type, uint16_t channel
             ctx.cid = avrcp_subevent_connection_established_get_avrcp_cid(packet);
 
             avrcp_target_support_event(ctx.cid, AVRCP_NOTIFICATION_EVENT_VOLUME_CHANGED);
+            avrcp_target_support_event(ctx.cid, AVRCP_NOTIFICATION_EVENT_PLAYBACK_STATUS_CHANGED);
             avrcp_target_support_event(ctx.cid, AVRCP_NOTIFICATION_EVENT_BATT_STATUS_CHANGED);
 
-            avrcp_target_battery_status_changed(ctx.cid, AVRCP_BATTERY_STATUS_EXTERNAL); // TODO send real status when battery powered
+            avrcp_target_battery_status_changed(ctx.cid, AVRCP_BATTERY_STATUS_NORMAL);
 
             /* Set default volume */
             avrcp_target_volume_changed(ctx.cid, BT_AVRCP_DEFAULT_VOLUME);
@@ -71,8 +72,6 @@ static void bluetooth_avrcp_controller_packet_handler(uint8_t packet_type, uint1
     switch (subevent) {
         case AVRCP_SUBEVENT_GET_CAPABILITY_EVENT_ID_DONE:
             avrcp_controller_enable_notification(ctx.cid, AVRCP_NOTIFICATION_EVENT_PLAYBACK_STATUS_CHANGED);
-            avrcp_controller_enable_notification(ctx.cid, AVRCP_NOTIFICATION_EVENT_NOW_PLAYING_CONTENT_CHANGED);
-            avrcp_controller_enable_notification(ctx.cid, AVRCP_NOTIFICATION_EVENT_TRACK_CHANGED);
             avrcp_controller_enable_notification(ctx.cid, AVRCP_NOTIFICATION_EVENT_VOLUME_CHANGED);
             break;
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <fsl_common.h>
+#include <stdint.h>
 
 void system_init(void);
 void system_deinit(void);
