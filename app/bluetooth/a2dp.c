@@ -3,6 +3,7 @@
 #include <btstack.h>
 #include <btstack_resample.h>
 #include <classic/a2dp_sink.h>
+#include <aacdec.h>
 
 #include <stdio.h>
 
@@ -37,14 +38,21 @@ typedef struct
     uint8_t max_bitpool_value;
     btstack_sbc_channel_mode_t channel_mode;
     btstack_sbc_allocation_method_t allocation_method;
-} sbc_configuration_t;
+} sbc_configuration_t; // TODO naming
 
 typedef struct
 {
-    uint8_t sbc_codec_config[4]; // TODO split to AAC and SBC structs
+    uint8_t seid;
+    uint8_t codec_config[6];
+    HAACDecoder decoder;
+} bluetooth_aac_ctx_t;
+
+typedef struct
+{
+    bluetooth_aac_ctx_t aac;
+
+    uint8_t sbc_codec_config[4]; // TODO split to AAC and SBC context structs
     uint8_t sbc_seid;
-    uint8_t aac_seid;
-    uint8_t aac_codec_config[6];
     sbc_configuration_t sbc_config;
     uint32_t sbc_frame_size;
     uint8_t sbc_frame[BT_A2DP_MAX_SBC_FRAME_SIZE];
@@ -71,14 +79,16 @@ static const uint8_t sbc_capabilities[] =
     2, 53
 };
 
+/* MPEG-2 AAC LC + MPEG-4 AAC LC, 44.1kHz + 48kHz, Mono + Stereo, VBR, up to 320kbps.
+ * See A2DP v1.4.1 spec for detailed description. */
 static const uint8_t aac_capabilities[] =
 {
-    0xC0, // MPEG-2 AAC LC | MPEG-4 AAC LC
-    0x01, // 44100Hz
-    0x8C, // 48000Hz | Mono | Stereo
-    0x84, // VBR | (320000bps >> 16)
-    0xE2, // (320000bps >> 8) & 0xFF
-    0x00  // (320000bps >> 0) & 0xFF
+    0xC0,
+    0x01,
+    0x8C,
+    0x84,
+    0xE2,
+    0x00
 };
 
 static void bluetooth_a2dp_sbc_decoder_callback(int16_t *data, int num_frames, int num_channels, int sample_rate, void *context)
@@ -253,6 +263,15 @@ static void bluetooth_a2dp_packet_handler(uint8_t packet_type, uint16_t channel,
 
             printf("A2DP Sink: AAC configured! Object Type: 0x%02x, Freq: %lu Hz, Channels: %u, Bitrate: %lu, VBR: %u\n",
                    object_type, sampling_frequency, num_channels, bit_rate, vbr);
+
+           // TODO create and free decoder somewhere
+
+            AACFrameInfo frameInfo = {0};
+            frameInfo.sampRateCore = (int)sampling_frequency;
+            frameInfo.nChans = num_channels;
+            frameInfo.profile = AAC_PROFILE_LC;
+            AACSetRawBlockParams(ctx.aac.decoder, 0, &frameInfo);
+
         }
         break;
 
@@ -394,6 +413,6 @@ void bluetooth_a2dp_init(void)
     /* Create optional AAC endpoint */
     const avdtp_stream_endpoint_t *aac_ep = a2dp_sink_create_stream_endpoint(AVDTP_AUDIO, AVDTP_CODEC_MPEG_2_4_AAC,
                                                                              aac_capabilities, sizeof(aac_capabilities),
-                                                                             ctx.aac_codec_config, sizeof(ctx.aac_codec_config));
-    ctx.aac_seid = avdtp_local_seid(aac_ep);
+                                                                             ctx.aac.codec_config, sizeof(ctx.aac.codec_config));
+    ctx.aac.seid = avdtp_local_seid(aac_ep);
 }

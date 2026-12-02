@@ -21,4 +21,5 @@ target_link_libraries(bluetooth
         system
         platform
         utils
+        libhelix-aac
 )
