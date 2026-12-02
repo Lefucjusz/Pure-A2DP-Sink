@@ -1,4 +1,4 @@
-add_library(app INTERFACE)
+add_library(app INTERFACE) # TODO clean this up
 
 add_subdirectory(bluetooth)
 

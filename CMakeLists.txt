@@ -33,6 +33,7 @@ add_subdirectory(runtime)
 add_subdirectory(system)
 add_subdirectory(third-party)
 add_subdirectory(utils)
+add_subdirectory(logger)
 
 target_sources(${CMAKE_PROJECT_NAME}
     PRIVATE

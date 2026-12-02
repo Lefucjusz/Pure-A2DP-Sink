@@ -4,6 +4,8 @@
 #include <system.h>
 #include <fsl_common.h>
 
+#include <SEGGER_RTT.h>
+
 #define UNUSED_ARG(x) do { (void)(x); } while (0)
 
 int _open(const char *file, int flags, int mode)
@@ -19,11 +21,18 @@ int _open(const char *file, int flags, int mode)
 
 int _write(int fd, const char *buf, size_t len)
 {
-    UNUSED_ARG(fd);
-    UNUSED_ARG(buf);
-    UNUSED_ARG(len);
+    // UNUSED_ARG(fd);
+    // UNUSED_ARG(buf);
+    // UNUSED_ARG(len);
+    //
+    // errno = ENOSYS;
 
-    errno = ENOSYS;
+    if ((fd == 1) || (fd == 2)) {
+        SEGGER_RTT_Write(0, buf, len);
+        return len;
+    }
+
+    errno = ENOTSUP;
 
     return -1;
 }

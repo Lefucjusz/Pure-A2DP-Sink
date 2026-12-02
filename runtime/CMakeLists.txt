@@ -11,4 +11,5 @@ target_link_libraries(runtime
     PRIVATE
         board
         system
+        logger
 )

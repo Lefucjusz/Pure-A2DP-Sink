@@ -4,6 +4,8 @@
 #include <btstack_resample.h>
 #include <classic/a2dp_sink.h>
 
+#include <stdio.h>
+
 #define BT_A2DP_SBC_HEADER_SIZE 12 // Without CRC
 #define BT_A2DP_MEDIA_HEADER_SIZE 12 // Without CRC
 
@@ -39,8 +41,10 @@ typedef struct
 
 typedef struct
 {
-    uint8_t codec_config[4];
-    uint8_t seid;
+    uint8_t sbc_codec_config[4]; // TODO split to AAC and SBC structs
+    uint8_t sbc_seid;
+    uint8_t aac_seid;
+    uint8_t aac_codec_config[6];
     sbc_configuration_t sbc_config;
     uint32_t sbc_frame_size;
     uint8_t sbc_frame[BT_A2DP_MAX_SBC_FRAME_SIZE];
@@ -65,6 +69,16 @@ static const uint8_t sbc_capabilities[] =
     0xFF,
     0xFF,
     2, 53
+};
+
+static const uint8_t aac_capabilities[] =
+{
+    0xC0, // MPEG-2 AAC LC | MPEG-4 AAC LC
+    0x01, // 44100Hz
+    0x8C, // 48000Hz | Mono | Stereo
+    0x84, // VBR | (320000bps >> 16)
+    0xE2, // (320000bps >> 8) & 0xFF
+    0x00  // (320000bps >> 0) & 0xFF
 };
 
 static void bluetooth_a2dp_sbc_decoder_callback(int16_t *data, int num_frames, int num_channels, int sample_rate, void *context)
@@ -229,14 +243,26 @@ static void bluetooth_a2dp_packet_handler(uint8_t packet_type, uint16_t channel,
             ctx.sbc_config.channel_mode = bluetooth_a2dp_avdtp_to_sbc_channel_mode(channel_mode);
 
             break;
-        
+
+        case A2DP_SUBEVENT_SIGNALING_MEDIA_CODEC_MPEG_AAC_CONFIGURATION: {
+            uint8_t object_type = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_object_type(packet);
+            uint32_t sampling_frequency = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_sampling_frequency(packet);
+            uint8_t num_channels = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_num_channels(packet);
+            uint32_t bit_rate = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_bit_rate(packet);
+            uint8_t vbr = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_vbr(packet);
+
+            printf("A2DP Sink: AAC configured! Object Type: 0x%02x, Freq: %lu Hz, Channels: %u, Bitrate: %lu, VBR: %u\n",
+                   object_type, sampling_frequency, num_channels, bit_rate, vbr);
+        }
+        break;
+
         case A2DP_SUBEVENT_STREAM_ESTABLISHED:
             status = a2dp_subevent_stream_established_get_status(packet);
             if (status != ERROR_CODE_SUCCESS) {
                 break;
             }
 
-            ctx.seid = a2dp_subevent_stream_established_get_local_seid(packet);
+            //ctx.sbc_seid = a2dp_subevent_stream_established_get_local_seid(packet);
 
             break;
 
@@ -358,9 +384,16 @@ void bluetooth_a2dp_init(void)
 
     a2dp_sink_register_packet_handler(bluetooth_a2dp_packet_handler);
     a2dp_sink_register_media_handler(bluetooth_a2dp_media_handler);
-    
-    avdtp_stream_endpoint_t *ep = a2dp_sink_create_stream_endpoint(AVDTP_AUDIO, AVDTP_CODEC_SBC,
-                                                                   sbc_capabilities, sizeof(sbc_capabilities), 
-                                                                   ctx.codec_config, sizeof(ctx.codec_config));
-    ctx.seid = avdtp_local_seid(ep);
+
+    /* Create mandatory SBC endpoint */
+    const avdtp_stream_endpoint_t *sbc_ep = a2dp_sink_create_stream_endpoint(AVDTP_AUDIO, AVDTP_CODEC_SBC,
+                                                                             sbc_capabilities, sizeof(sbc_capabilities),
+                                                                             ctx.sbc_codec_config, sizeof(ctx.sbc_codec_config));
+    ctx.sbc_seid = avdtp_local_seid(sbc_ep);
+
+    /* Create optional AAC endpoint */
+    const avdtp_stream_endpoint_t *aac_ep = a2dp_sink_create_stream_endpoint(AVDTP_AUDIO, AVDTP_CODEC_MPEG_2_4_AAC,
+                                                                             aac_capabilities, sizeof(aac_capabilities),
+                                                                             ctx.aac_codec_config, sizeof(ctx.aac_codec_config));
+    ctx.aac_seid = avdtp_local_seid(aac_ep);
 }
