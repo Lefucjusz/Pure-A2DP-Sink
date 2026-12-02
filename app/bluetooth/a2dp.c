@@ -1,11 +1,10 @@
 #include "a2dp.h"
+#include "a2dp_aac.h"
 #include "bluetooth_i2s.h"
 #include <btstack.h>
 #include <btstack_resample.h>
 #include <classic/a2dp_sink.h>
 #include <aacdec.h>
-
-#include <stdio.h>
 
 #define BT_A2DP_SBC_HEADER_SIZE 12 // Without CRC
 #define BT_A2DP_MEDIA_HEADER_SIZE 12 // Without CRC
@@ -13,58 +12,80 @@
 #define BT_A2DP_RESAMPLING_FACTOR_NOMINAL 0x10000 // Fixed-point 2^16
 #define BT_A2DP_RESAMPLING_COMPENSATION 0x00100
 
+/* ==================== SBC ==================== */
 #define BT_A2DP_MAX_SBC_FRAME_SIZE 120
 
-#define BT_A2DP_SBC_FRAMES_COUNT_MIN 60
-#define BT_A2DP_SBC_FRAMES_COUNT_MAX 120
-#define BT_A2DP_SBC_ADDITIONAL_FRAMES 30
+#define BT_A2DP_SBC_FRAMES_COUNT_MIN 32
+#define BT_A2DP_SBC_FRAMES_COUNT_MAX 64
+#define BT_A2DP_SBC_ADDITIONAL_FRAMES 22
+
+#define BT_A2DP_SBC_FRAME_STORAGE_SIZE ((BT_A2DP_SBC_FRAMES_COUNT_MAX + BT_A2DP_SBC_ADDITIONAL_FRAMES) * BT_A2DP_MAX_SBC_FRAME_SIZE)
+
+/* ==================== AAC ==================== */
+#define BT_A2DP_MAX_AAC_FRAME_SIZE 1536
+
+#define BT_A2DP_AAC_FRAMES_COUNT_MIN 4
+#define BT_A2DP_AAC_FRAMES_COUNT_MAX 8
+#define BT_A2DP_AAC_ADDITIONAL_FRAMES 3
+#define BT_A2DP_AAC_FRAME_LENGTH_SIZE sizeof(uint16_t) // Each frame in ring buffer is prepended with its length as uint16_t
+#define BT_A2DP_AAC_MAX_FRAME_STORAGE_ENTRY_SIZE (BT_A2DP_MAX_AAC_FRAME_SIZE + BT_A2DP_AAC_FRAME_LENGTH_SIZE)
+
+#define BT_A2DP_AAC_FRAME_STORAGE_SIZE ((BT_A2DP_AAC_FRAMES_COUNT_MAX + BT_A2DP_AAC_ADDITIONAL_FRAMES) * BT_A2DP_AAC_MAX_FRAME_STORAGE_ENTRY_SIZE)
+
+
+
+#define BT_A2DP_AAC_SAMPLES_PER_FRAME 1024
 
 #define BT_A2DP_SAMPLE_SIZE sizeof(int16_t) 
 #define BT_A2DP_CHANNELS_PER_FRAME 2
 #define BT_A2DP_BYTES_PER_FRAME (BT_A2DP_SAMPLE_SIZE * BT_A2DP_CHANNELS_PER_FRAME)
-#define BT_A2DP_AUDIO_STORAGE_FRAMES (128 + 16)
+#define BT_A2DP_AUDIO_STORAGE_FRAMES (1024 + 64)
 
-#define BT_A2DP_SBC_FRAME_STORAGE_SIZE ((BT_A2DP_SBC_FRAMES_COUNT_MAX + BT_A2DP_SBC_ADDITIONAL_FRAMES) * BT_A2DP_MAX_SBC_FRAME_SIZE)
-#define BT_A2DP_DECODED_AUDIO_STORAGE_SIZE (BT_A2DP_AUDIO_STORAGE_FRAMES * BT_A2DP_BYTES_PER_FRAME)
+#define BT_A2DP_FRAMES_PER_PCM_BUFFER 1 // TODO this might be not needed
 
-typedef struct 
-{
-    uint8_t reconfigure;
-    uint8_t num_channels;
-    uint16_t sampling_frequency;
-    uint8_t block_length;
-    uint8_t subbands;
-    uint8_t min_bitpool_value;
-    uint8_t max_bitpool_value;
-    btstack_sbc_channel_mode_t channel_mode;
-    btstack_sbc_allocation_method_t allocation_method;
-} sbc_configuration_t; // TODO naming
+#define BT_A2DP_RESAMPLE_BUFFER_SIZE (BT_A2DP_AUDIO_STORAGE_FRAMES * BT_A2DP_BYTES_PER_FRAME)
+#define BT_A2DP_PCM_BUFFER_STORAGE_SIZE (BT_A2DP_AUDIO_STORAGE_FRAMES * BT_A2DP_BYTES_PER_FRAME * BT_A2DP_FRAMES_PER_PCM_BUFFER)
+
 
 typedef struct
 {
     uint8_t seid;
     uint8_t codec_config[6];
     HAACDecoder decoder;
+    uint8_t num_channels;
+    uint32_t sampling_frequency;
+    uint8_t frame[BT_A2DP_MAX_AAC_FRAME_SIZE];
+    btstack_ring_buffer_t frame_ring_buffer;
+    uint8_t frame_ring_buffer_storage[BT_A2DP_AAC_FRAME_STORAGE_SIZE];
+    uint32_t frames_in_buffer;
+    int16_t pcm_buffer[4096]; // TODO size
 } bluetooth_aac_ctx_t;
 
 typedef struct
 {
-    bluetooth_aac_ctx_t aac;
+    uint8_t seid;
+    uint8_t codec_config[4];
+    btstack_sbc_decoder_state_t decoder;
+    uint8_t reconfigure;
+    uint8_t num_channels;
+    uint16_t sampling_frequency;
+    uint8_t frame[BT_A2DP_MAX_SBC_FRAME_SIZE];
+    uint32_t frame_size; // TODO is it needed?
+    btstack_ring_buffer_t frame_ring_buffer;
+    uint8_t frame_ring_buffer_storage[BT_A2DP_SBC_FRAME_STORAGE_SIZE];
+} bluetooth_sbc_ctx_t;
 
-    uint8_t sbc_codec_config[4]; // TODO split to AAC and SBC context structs
-    uint8_t sbc_seid;
-    sbc_configuration_t sbc_config;
-    uint32_t sbc_frame_size;
-    uint8_t sbc_frame[BT_A2DP_MAX_SBC_FRAME_SIZE];
-    btstack_ring_buffer_t sbc_frame_ring_buffer;
-    uint8_t sbc_frame_storage[BT_A2DP_SBC_FRAME_STORAGE_SIZE];
-    btstack_ring_buffer_t decoded_audio_ring_buffer;
-    uint8_t decoded_audio_storage[BT_A2DP_DECODED_AUDIO_STORAGE_SIZE];
+typedef struct
+{
+    bluetooth_sbc_ctx_t sbc;
+    bluetooth_aac_ctx_t aac;
+    uint8_t active_seid;
     btstack_resample_t resampler;
-    btstack_sbc_decoder_state_t sbc_decoder;
+    uint8_t resample_buffer[BT_A2DP_RESAMPLE_BUFFER_SIZE];
+    btstack_ring_buffer_t pcm_ring_buffer;
+    uint8_t pcm_ring_buffer_storage[BT_A2DP_PCM_BUFFER_STORAGE_SIZE];
     int16_t *request_buffer;
     uint32_t request_frames;
-    uint8_t output_buffer[BT_A2DP_DECODED_AUDIO_STORAGE_SIZE];
     bool stream_started;
     bool media_initialized;
 } bluetooth_a2dp_ctx_t;
@@ -91,16 +112,16 @@ static const uint8_t aac_capabilities[] =
     0x00
 };
 
-static void bluetooth_a2dp_sbc_decoder_callback(int16_t *data, int num_frames, int num_channels, int sample_rate, void *context)
+static void bluetooth_a2dp_pcm_data_callback(int16_t *data, int num_frames, int num_channels, int sample_rate, void *context)
 {
     /* Resample new frames */
-    const uint32_t resampled_frames = btstack_resample_block(&ctx.resampler, data, num_frames, (int16_t *)ctx.output_buffer);
+    const uint32_t resampled_frames = btstack_resample_block(&ctx.resampler, data, num_frames, (int16_t *)ctx.resample_buffer);
 
     /* Store resampled frames in pending request buffer */
     const uint32_t frames_to_copy = btstack_min(resampled_frames, ctx.request_frames);
     const uint32_t bytes_to_copy = frames_to_copy * BT_A2DP_BYTES_PER_FRAME;
     if (frames_to_copy > 0) {
-        memcpy(ctx.request_buffer, ctx.output_buffer, bytes_to_copy);
+        memcpy(ctx.request_buffer, ctx.resample_buffer, bytes_to_copy);
         ctx.request_frames -= frames_to_copy;
         ctx.request_buffer += frames_to_copy * BT_A2DP_CHANNELS_PER_FRAME;
     }
@@ -109,21 +130,46 @@ static void bluetooth_a2dp_sbc_decoder_callback(int16_t *data, int num_frames, i
     const uint32_t frames_to_store = resampled_frames - frames_to_copy;
     if (frames_to_store > 0) {
         const uint32_t bytes_to_store = frames_to_store * BT_A2DP_BYTES_PER_FRAME;
-        btstack_ring_buffer_write(&ctx.decoded_audio_ring_buffer, &ctx.output_buffer[bytes_to_copy], bytes_to_store);
+        btstack_ring_buffer_write(&ctx.pcm_ring_buffer, &ctx.resample_buffer[bytes_to_copy], bytes_to_store);
+    }
+}
+
+static void bluetooth_a2dp_decode_aac_frames(void)
+{
+    uint32_t bytes_read;
+
+    while ((ctx.request_frames > 0) && (ctx.aac.frames_in_buffer > 0)) {
+        uint16_t frame_len;
+        btstack_ring_buffer_read(&ctx.aac.frame_ring_buffer, (uint8_t *)&frame_len, sizeof(frame_len), &bytes_read); // Read frame length
+        btstack_ring_buffer_read(&ctx.aac.frame_ring_buffer, ctx.aac.frame, frame_len, &bytes_read); // Read frame data
+        ctx.aac.frames_in_buffer--;
+
+        unsigned char *frame = ctx.aac.frame;
+        int frame_size = frame_len;
+        if (AACDecode(ctx.aac.decoder, &frame, &frame_size, ctx.aac.pcm_buffer) == ERR_AAC_NONE) {
+            AACFrameInfo info;
+            AACGetLastFrameInfo(ctx.aac.decoder, &info);
+            bluetooth_a2dp_pcm_data_callback(ctx.aac.pcm_buffer, info.outputSamps / info.nChans, info.nChans, info.sampRateOut, NULL);
+        }
+    }
+}
+
+static void bluetooth_a2dp_decode_sbc_frames(void)
+{
+    uint32_t bytes_read;
+
+    while ((ctx.request_frames > 0) && (btstack_ring_buffer_bytes_available(&ctx.sbc.frame_ring_buffer) >= ctx.sbc.frame_size)) {
+        btstack_ring_buffer_read(&ctx.sbc.frame_ring_buffer, ctx.sbc.frame, ctx.sbc.frame_size, &bytes_read);
+        btstack_sbc_decoder_process_data(&ctx.sbc.decoder, 0, ctx.sbc.frame, (int)ctx.sbc.frame_size);
     }
 }
 
 static void bluetooth_a2dp_read_samples_callback(int16_t *buffer, uint16_t num_frames, const btstack_audio_context_t *context)
 {
-    if (ctx.sbc_frame_size == 0) {
-        memset(buffer, 0, num_frames * BT_A2DP_BYTES_PER_FRAME);
-        return;
-    }
-
     /* Fill from already decoded audio */
     const uint32_t bytes_to_read = num_frames * BT_A2DP_BYTES_PER_FRAME;
     uint32_t bytes_read;
-    btstack_ring_buffer_read(&ctx.decoded_audio_ring_buffer, (uint8_t *)buffer, bytes_to_read, &bytes_read);
+    btstack_ring_buffer_read(&ctx.pcm_ring_buffer, (uint8_t *)buffer, bytes_to_read, &bytes_read);
     
     /* Update variables */
     const uint32_t samples_read = bytes_read / BT_A2DP_SAMPLE_SIZE;
@@ -131,27 +177,59 @@ static void bluetooth_a2dp_read_samples_callback(int16_t *buffer, uint16_t num_f
     ctx.request_buffer = &buffer[samples_read];
     ctx.request_frames = num_frames - frames_read;
 
-    /* Start decoding new SBC frames, the remaining PCM frames from this request will be filled in SBC decoder callback */
-    while ((ctx.request_frames > 0) && (btstack_ring_buffer_bytes_available(&ctx.sbc_frame_ring_buffer) >= ctx.sbc_frame_size)) {
-        btstack_ring_buffer_read(&ctx.sbc_frame_ring_buffer, ctx.sbc_frame, ctx.sbc_frame_size, &bytes_read);
-        btstack_sbc_decoder_process_data(&ctx.sbc_decoder, 0, ctx.sbc_frame, (int)ctx.sbc_frame_size);
+    /* Start decoding new frames, the remaining PCM frames from this request will be filled in decoder callback */
+    if (ctx.active_seid == ctx.aac.seid) {
+        bluetooth_a2dp_decode_aac_frames();
     }
+    else {
+        bluetooth_a2dp_decode_sbc_frames();
+    }
+
+    // TODO underrun protection
 }
 
-static void bluetooth_a2dp_media_processing_init(const sbc_configuration_t *config)
+static void bluetooth_a2dp_aac_decoder_init(uint8_t num_channels, int sample_rate)
+{
+    AACFlushCodec(ctx.aac.decoder);
+
+    AACFrameInfo frameInfo = {0};
+    frameInfo.sampRateCore = sample_rate;
+    frameInfo.nChans = num_channels;
+    frameInfo.profile = AAC_PROFILE_LC;
+
+    AACSetRawBlockParams(ctx.aac.decoder, 0, &frameInfo);
+}
+
+static void bluetooth_a2dp_media_processing_init(void)
 {
     if (ctx.media_initialized) {
         return;
     }
 
-    btstack_sbc_decoder_init(&ctx.sbc_decoder, SBC_MODE_STANDARD, bluetooth_a2dp_sbc_decoder_callback, NULL);
-    btstack_ring_buffer_init(&ctx.sbc_frame_ring_buffer, ctx.sbc_frame_storage, sizeof(ctx.sbc_frame_storage));
-    btstack_ring_buffer_init(&ctx.decoded_audio_ring_buffer, ctx.decoded_audio_storage, sizeof(ctx.decoded_audio_storage));
-    btstack_resample_init(&ctx.resampler, config->num_channels);
+    uint8_t num_channels;
+    uint32_t sampling_frequency; // TODO check if needed
+
+    if (ctx.active_seid == ctx.aac.seid) {
+        num_channels = ctx.aac.num_channels;
+        sampling_frequency = ctx.aac.sampling_frequency;
+
+        bluetooth_a2dp_aac_decoder_init(num_channels, (int)sampling_frequency);
+        btstack_ring_buffer_init(&ctx.aac.frame_ring_buffer, ctx.aac.frame_ring_buffer_storage, sizeof(ctx.aac.frame_ring_buffer_storage));
+    }
+    else {
+        num_channels = ctx.sbc.num_channels;
+        sampling_frequency = ctx.sbc.sampling_frequency;
+
+        btstack_sbc_decoder_init(&ctx.sbc.decoder, SBC_MODE_STANDARD, bluetooth_a2dp_pcm_data_callback, NULL);
+        btstack_ring_buffer_init(&ctx.sbc.frame_ring_buffer, ctx.sbc.frame_ring_buffer_storage, sizeof(ctx.sbc.frame_ring_buffer_storage));
+    }
+
+    btstack_ring_buffer_init(&ctx.pcm_ring_buffer, ctx.pcm_ring_buffer_storage, sizeof(ctx.pcm_ring_buffer_storage));
+    btstack_resample_init(&ctx.resampler, num_channels);
 
     const btstack_audio_sink_t *audio = btstack_audio_sink_get_instance();
     if (audio != NULL) {
-        audio->init(config->num_channels, config->sampling_frequency, bluetooth_a2dp_read_samples_callback);
+        audio->init(num_channels, sampling_frequency, bluetooth_a2dp_read_samples_callback);
     } 
 
     ctx.stream_started = false;
@@ -185,8 +263,14 @@ static void bluetooth_a2dp_media_processing_pause(void)
         audio->stop_stream();
     }
 
-    btstack_ring_buffer_reset(&ctx.decoded_audio_ring_buffer);
-    btstack_ring_buffer_reset(&ctx.sbc_frame_ring_buffer);
+    if (ctx.active_seid == ctx.aac.seid) {
+        // TODO reset AAC decoder?
+    }
+    else {
+        btstack_ring_buffer_reset(&ctx.sbc.frame_ring_buffer);
+    }
+
+    btstack_ring_buffer_reset(&ctx.pcm_ring_buffer);
 }
 
 static void bluetooth_a2dp_media_processing_close(void)
@@ -197,31 +281,11 @@ static void bluetooth_a2dp_media_processing_close(void)
 
     ctx.media_initialized = false;
     ctx.stream_started = false;
-    ctx.sbc_frame_size = 0;
+    ctx.sbc.frame_size = 0; // TODO
 
     const btstack_audio_sink_t *audio = btstack_audio_sink_get_instance();
     if (audio != NULL) {
         audio->close();
-    }
-}
-
-static btstack_sbc_channel_mode_t bluetooth_a2dp_avdtp_to_sbc_channel_mode(uint8_t channel_mode)
-{
-    switch (channel_mode) {
-        case AVDTP_CHANNEL_MODE_MONO:
-            return SBC_CHANNEL_MODE_MONO;
-
-        case AVDTP_CHANNEL_MODE_DUAL_CHANNEL:
-            return SBC_CHANNEL_MODE_DUAL_CHANNEL;
-
-        case AVDTP_CHANNEL_MODE_STEREO:
-            return SBC_CHANNEL_MODE_STEREO;
-
-        case AVDTP_CHANNEL_MODE_JOINT_STEREO:
-            return SBC_CHANNEL_MODE_JOINT_STEREO;
-
-        default:
-            return SBC_CHANNEL_MODE_STEREO;
     }
 }
 
@@ -231,47 +295,27 @@ static void bluetooth_a2dp_packet_handler(uint8_t packet_type, uint16_t channel,
         return;
     }
 
-    uint8_t allocation_method;
-    uint8_t channel_mode;
     uint8_t status;
 
     const uint8_t event = hci_event_a2dp_meta_get_subevent_code(packet);
     switch (event) {
         case A2DP_SUBEVENT_SIGNALING_MEDIA_CODEC_SBC_CONFIGURATION:
-            ctx.sbc_config.reconfigure = a2dp_subevent_signaling_media_codec_sbc_configuration_get_reconfigure(packet);
-            ctx.sbc_config.num_channels = a2dp_subevent_signaling_media_codec_sbc_configuration_get_num_channels(packet);
-            ctx.sbc_config.sampling_frequency = a2dp_subevent_signaling_media_codec_sbc_configuration_get_sampling_frequency(packet);
-            ctx.sbc_config.block_length = a2dp_subevent_signaling_media_codec_sbc_configuration_get_block_length(packet);
-            ctx.sbc_config.subbands = a2dp_subevent_signaling_media_codec_sbc_configuration_get_subbands(packet);
-            ctx.sbc_config.min_bitpool_value = a2dp_subevent_signaling_media_codec_sbc_configuration_get_min_bitpool_value(packet);
-            ctx.sbc_config.max_bitpool_value = a2dp_subevent_signaling_media_codec_sbc_configuration_get_max_bitpool_value(packet);
-
-            /* Convert Bluetooth spec definitions to SBC encoder expected inputs */
-            allocation_method = a2dp_subevent_signaling_media_codec_sbc_configuration_get_allocation_method(packet);
-            channel_mode = a2dp_subevent_signaling_media_codec_sbc_configuration_get_channel_mode(packet);
-            ctx.sbc_config.allocation_method = (btstack_sbc_allocation_method_t)(allocation_method - 1);
-            ctx.sbc_config.channel_mode = bluetooth_a2dp_avdtp_to_sbc_channel_mode(channel_mode);
+            ctx.sbc.reconfigure = a2dp_subevent_signaling_media_codec_sbc_configuration_get_reconfigure(packet);
+            ctx.sbc.num_channels = a2dp_subevent_signaling_media_codec_sbc_configuration_get_num_channels(packet);
+            ctx.sbc.sampling_frequency = a2dp_subevent_signaling_media_codec_sbc_configuration_get_sampling_frequency(packet);
 
             break;
 
         case A2DP_SUBEVENT_SIGNALING_MEDIA_CODEC_MPEG_AAC_CONFIGURATION: {
-            uint8_t object_type = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_object_type(packet);
-            uint32_t sampling_frequency = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_sampling_frequency(packet);
-            uint8_t num_channels = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_num_channels(packet);
-            uint32_t bit_rate = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_bit_rate(packet);
-            uint8_t vbr = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_vbr(packet);
+            ctx.aac.num_channels = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_num_channels(packet);
+            ctx.aac.sampling_frequency = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_sampling_frequency(packet);
 
-            printf("A2DP Sink: AAC configured! Object Type: 0x%02x, Freq: %lu Hz, Channels: %u, Bitrate: %lu, VBR: %u\n",
-                   object_type, sampling_frequency, num_channels, bit_rate, vbr);
-
-           // TODO create and free decoder somewhere
-
-            AACFrameInfo frameInfo = {0};
-            frameInfo.sampRateCore = (int)sampling_frequency;
-            frameInfo.nChans = num_channels;
-            frameInfo.profile = AAC_PROFILE_LC;
-            AACSetRawBlockParams(ctx.aac.decoder, 0, &frameInfo);
-
+            // uint8_t object_type = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_object_type(packet);
+            // uint32_t sampling_frequency = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_sampling_frequency(packet);
+            // uint8_t num_channels = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_num_channels(packet);
+            // uint32_t bit_rate = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_bit_rate(packet);
+            // uint8_t vbr = a2dp_subevent_signaling_media_codec_mpeg_aac_configuration_get_vbr(packet);
+            // printf("A2DP Sink: AAC configured! Object Type: 0x%02x, Freq: %lu Hz, Channels: %u, Bitrate: %lu, VBR: %u\n", object_type, sampling_frequency, num_channels, bit_rate, vbr);
         }
         break;
 
@@ -281,15 +325,16 @@ static void bluetooth_a2dp_packet_handler(uint8_t packet_type, uint16_t channel,
                 break;
             }
 
-            //ctx.sbc_seid = a2dp_subevent_stream_established_get_local_seid(packet);
+            /* Store active SEID to select proper decoder */
+            ctx.active_seid = a2dp_subevent_stream_established_get_local_seid(packet);
 
             break;
 
         case A2DP_SUBEVENT_STREAM_STARTED:
-            if (ctx.sbc_config.reconfigure) {
-                bluetooth_a2dp_media_processing_close();
-            }
-            bluetooth_a2dp_media_processing_init(&ctx.sbc_config);
+            // if (ctx.sbc.reconfigure) {
+            //     bluetooth_a2dp_media_processing_close(); // TODO codec-dependent
+            // }
+            bluetooth_a2dp_media_processing_init();
             break;
 
         case A2DP_SUBEVENT_STREAM_SUSPENDED:
@@ -324,70 +369,80 @@ static bool bluetooth_a2dp_read_sbc_header(uint8_t *packet, uint16_t size, uint3
     return true;
 }
 
-static bool bluetooth_a2dp_read_media_header(uint8_t *packet, uint16_t size, uint32_t *offset, avdtp_media_packet_header_t *header)
+static bool bluetooth_a2dp_enqueue_aac_packet(uint8_t *packet, uint16_t size, uint32_t offset)
 {
-    uint32_t pos = *offset;
+    const uint8_t *latm = &packet[offset];
+    const uint16_t latm_size = size - offset;
 
-    if ((size - pos) < BT_A2DP_MEDIA_HEADER_SIZE) {
+    const uint16_t frame_len = bluetooth_a2dp_aac_parse_packet(latm, latm_size, ctx.aac.frame, sizeof(ctx.aac.frame));
+    const uint32_t entry_size = sizeof(uint16_t) + frame_len;
+
+    if (btstack_ring_buffer_bytes_free(&ctx.aac.frame_ring_buffer) >= entry_size) {
+        btstack_ring_buffer_write(&ctx.aac.frame_ring_buffer, (uint8_t *)&frame_len, sizeof(frame_len));
+        btstack_ring_buffer_write(&ctx.aac.frame_ring_buffer, ctx.aac.frame, frame_len);
+        ++ctx.aac.frames_in_buffer;
+    }
+
+    return true;
+}
+
+static bool bluetooth_a2dp_enqueue_sbc_packet(uint8_t *packet, uint16_t size, uint32_t offset)
+{
+    avdtp_sbc_codec_header_t sbc_header;
+    if (!bluetooth_a2dp_read_sbc_header(packet, size, &offset, &sbc_header)) {
         return false;
     }
 
-    header->version = packet[pos] & 0x03;
-    header->padding = get_bit16(packet[pos], 2);
-    header->extension = get_bit16(packet[pos], 3);
-    header->csrc_count = (packet[pos] >> 4) & 0x0F;
-    pos++;
-
-    header->marker = get_bit16(packet[pos], 0);
-    header->payload_type = (packet[pos] >> 1) & 0x7F;
-    pos++;
-
-    header->sequence_number = big_endian_read_16(packet, pos);
-    pos += 2;
-
-    header->timestamp = big_endian_read_32(packet, pos);
-    pos += 4;
-
-    header->synchronization_source = big_endian_read_32(packet, pos);
-    pos += 4;
-
-    *offset = pos;
+    const uint32_t packet_length = size - offset;
+    ctx.sbc.frame_size = packet_length / sbc_header.num_frames;
+    btstack_ring_buffer_write(&ctx.sbc.frame_ring_buffer, &packet[offset], packet_length);
 
     return true;
 }
 
 static void bluetooth_a2dp_media_handler(uint8_t seid, uint8_t *packet, uint16_t size)
 {
-    uint32_t offset = 0;
 
-    avdtp_media_packet_header_t media_header;
-    if (!bluetooth_a2dp_read_media_header(packet, size, &offset, &media_header)) {
+    uint32_t frames_in_buffer;
+    uint32_t min_frames;
+    uint32_t max_frames;
+
+    /* Sanity check */
+    if (size < BT_A2DP_MEDIA_HEADER_SIZE) {
         return;
     }
 
-    avdtp_sbc_codec_header_t sbc_header;
-    if (!bluetooth_a2dp_read_sbc_header(packet, size, &offset, &sbc_header)) {
-        return;
+    if (seid == ctx.aac.seid) {
+        if (!bluetooth_a2dp_enqueue_aac_packet(packet, size, BT_A2DP_MEDIA_HEADER_SIZE)) {
+            return;
+        }
+
+        frames_in_buffer = ctx.aac.frames_in_buffer;
+        min_frames = BT_A2DP_AAC_FRAMES_COUNT_MIN;
+        max_frames = BT_A2DP_AAC_FRAMES_COUNT_MAX;
+    }
+    else {
+        if (!bluetooth_a2dp_enqueue_sbc_packet(packet, size, BT_A2DP_MEDIA_HEADER_SIZE)) {
+            return;
+        }
+
+        frames_in_buffer = btstack_ring_buffer_bytes_available(&ctx.sbc.frame_ring_buffer) / ctx.sbc.frame_size;
+        min_frames = BT_A2DP_SBC_FRAMES_COUNT_MIN;
+        max_frames = BT_A2DP_SBC_FRAMES_COUNT_MAX;
     }
 
-    const uint32_t packet_length = size - offset;
-    ctx.sbc_frame_size = packet_length / sbc_header.num_frames;
-    btstack_ring_buffer_write(&ctx.sbc_frame_ring_buffer, &packet[offset], packet_length);
-  
-    const uint32_t frames_in_buffer = btstack_ring_buffer_bytes_available(&ctx.sbc_frame_ring_buffer) / ctx.sbc_frame_size;
-
-    /* Decide on audio sync drift based on number of SBC frames in queue */
+    /* Decide on audio sync drift based on number of frames in queue */
     uint32_t resampling_factor = BT_A2DP_RESAMPLING_FACTOR_NOMINAL;
-    if (frames_in_buffer < BT_A2DP_SBC_FRAMES_COUNT_MIN) {
+    if (frames_in_buffer < min_frames) {
         resampling_factor -= BT_A2DP_RESAMPLING_COMPENSATION; // Stretch samples
     }
-    else if (frames_in_buffer > BT_A2DP_SBC_FRAMES_COUNT_MAX) {
+    else if (frames_in_buffer > max_frames) {
         resampling_factor += BT_A2DP_RESAMPLING_COMPENSATION; // Compress samples
     }
     btstack_resample_set_factor(&ctx.resampler, resampling_factor);
 
     /* Start stream if not started yet and enough frames buffered */
-    if (!ctx.stream_started && (frames_in_buffer >= BT_A2DP_SBC_FRAMES_COUNT_MIN)) {
+    if (!ctx.stream_started && (frames_in_buffer >= min_frames)) {
         bluetooth_a2dp_media_processing_start();
     }
 }
@@ -395,6 +450,9 @@ static void bluetooth_a2dp_media_handler(uint8_t seid, uint8_t *packet, uint16_t
 void bluetooth_a2dp_init(void)
 {
     memset(&ctx, 0, sizeof(ctx));
+
+    /* Create AAC decoder */
+    ctx.aac.decoder = AACInitDecoder(); // TODO NULL check
 
     const btstack_audio_sink_t *inst = bluetooth_i2s_get_instance();
     btstack_audio_sink_set_instance(inst);
@@ -407,8 +465,8 @@ void bluetooth_a2dp_init(void)
     /* Create mandatory SBC endpoint */
     const avdtp_stream_endpoint_t *sbc_ep = a2dp_sink_create_stream_endpoint(AVDTP_AUDIO, AVDTP_CODEC_SBC,
                                                                              sbc_capabilities, sizeof(sbc_capabilities),
-                                                                             ctx.sbc_codec_config, sizeof(ctx.sbc_codec_config));
-    ctx.sbc_seid = avdtp_local_seid(sbc_ep);
+                                                                             ctx.sbc.codec_config, sizeof(ctx.sbc.codec_config));
+    ctx.sbc.seid = avdtp_local_seid(sbc_ep);
 
     /* Create optional AAC endpoint */
     const avdtp_stream_endpoint_t *aac_ep = a2dp_sink_create_stream_endpoint(AVDTP_AUDIO, AVDTP_CODEC_MPEG_2_4_AAC,

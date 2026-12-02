@@ -1,6 +1,6 @@
 #include "hal_flash_bank_impl.h"
 #include <board_emmc.h>
-#include <utils.h>
+#include <../../utils/utils/utils.h>
 
 #define HAL_FLASH_BANK_IMPL_BANKS_NUM 2
 #define HAL_FLASH_BANK_IMPL_BLOCKS_TOTAL 8

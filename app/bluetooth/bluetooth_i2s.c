@@ -3,7 +3,7 @@
 #include <board_max98090.h>
 #include <btstack.h>
 #include <math.h>
-#include <utils.h>
+#include <../../utils/utils/utils.h>
 
 #define BLUETOOTH_I2S_TASK_INTERVAL_MS 5
 #define BLUETOOTH_I2S_VOLUME_MAX 127 // Max value according to AVRCP spec
