@@ -3,6 +3,7 @@ add_library(bluetooth STATIC)
 target_sources(bluetooth
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/a2dp.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/a2dp_aac.c
         ${CMAKE_CURRENT_SOURCE_DIR}/avrcp.c
         ${CMAKE_CURRENT_SOURCE_DIR}/bluetooth.c
         ${CMAKE_CURRENT_SOURCE_DIR}/bluetooth_i2s.c
@@ -21,4 +22,5 @@ target_link_libraries(bluetooth
         system
         platform
         utils
+        libhelix-aac
 )
