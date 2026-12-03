@@ -1,2 +1,2 @@
 # Pure-A2DP-Sink
-Bluetooth A2DP Sink implementation using BTStack, running on scrapped Mudita Pure prototype PCB.
+Bluetooth A2DP Sink implementation using BTStack, running on scrapped Mudita Pure prototype PCB. Supports the mandatory SBC codec and optional, higher-quality AAC decoding via libhelix-aac.
